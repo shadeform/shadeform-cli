@@ -18,6 +18,14 @@ name: Tag release
 # reasons: tags pushed with GITHUB_TOKEN do not trigger other workflows, so
 # release.yaml would never run; and the "Release tags are admin-only" ruleset
 # only lets an admin create v* tags, which the PAT's owner is.
+#
+# There are two jobs so that the PAT and the tests never share a machine.
+# go test runs code from this repository, and anything that runs next to the
+# PAT can read it or push tags with it. The check job tests without the PAT;
+# the tag job has the PAT and runs nothing but the two release scripts. Each
+# job gets a fresh runner, so nothing the tests do reaches the second one.
+# Keep it that way: no secrets in the check job, and no tests, builds or
+# caches in the tag job.
 on:
   push:
     branches:
@@ -65,16 +73,22 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  tag:
+  # Decides whether there is anything to release and tests it. No secrets
+  # here: this job runs code from the repository.
+  check:
     # Releases are cut from main only, including manual runs.
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    outputs:
+      # Only says whether to go on. The tag job picks the version itself.
+      tag: ${{ steps.next.outputs.tag }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-          token: ${{ secrets.SDK_AUTOMATION_PAT }}
+          # Leave no token in the git config for the tests to find.
+          persist-credentials: false
 
       - name: Test the release scripts
         run: |
@@ -83,7 +97,7 @@ jobs:
           .github/scripts/push-release-tag_test.sh
 
       # Decides whether there is anything to test and release, and fails
-      # early on a version that cannot be used. The tag step picks again.
+      # early on a version that cannot be used. The tag job picks again.
       - name: Pick the version
         id: next
         env:
@@ -110,8 +124,21 @@ jobs:
           go vet ./...
           go test ./...
 
+  # Pushes the tag. Runs only when the check job passed and found something
+  # to release. This job holds the PAT, so it starts from a fresh checkout
+  # and runs nothing from the repository but the two release scripts.
+  tag:
+    needs: check
+    if: needs.check.outputs.tag != ''
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.SDK_AUTOMATION_PAT }}
+
       - name: Push the tag
-        if: steps.next.outputs.tag != ''
         env:
           REQUESTED_VERSION: ${{ inputs.version }}
         run: |

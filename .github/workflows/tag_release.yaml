@@ -25,7 +25,8 @@ name: Tag release
 # the tag job has the PAT and runs nothing but the two release scripts. Each
 # job gets a fresh runner, so nothing the tests do reaches the second one.
 # Keep it that way: no secrets in the check job, and no tests, builds or
-# caches in the tag job.
+# caches in the tag job. The check job saves no cache either, so that nothing
+# the tests write is carried into the release build.
 on:
   push:
     branches:
@@ -110,12 +111,15 @@ jobs:
             echo "- This commit is already released; nothing to do" >> "$GITHUB_STEP_SUMMARY"
           fi
 
+      # No cache. A cache saved here, on main, can be restored by release.yaml
+      # when it builds the binaries, and this job runs the repository's tests,
+      # which could write whatever they like into the Go build cache.
       - name: Setup Go
         if: steps.next.outputs.tag != ''
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version-file: "go.mod"
-          cache: true
+          cache: false
 
       - name: Vet and test
         if: steps.next.outputs.tag != ''

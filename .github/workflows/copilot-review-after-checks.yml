@@ -1,8 +1,10 @@
 name: copilot-review-after-checks
 
-# Copilot is requested once the test job on this commit is green.
+# Copilot is requested once every test run on this commit is green.
 # A failing or missing test does not get a review. Automatic review on
 # pull request open stays off, so Copilot does not approve before the tests.
+# The test check is on the pull request head SHA. This job does not use
+# pull_request_target: fork pull requests keep a read-only token.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -31,15 +33,24 @@ jobs:
           deadline=$((SECONDS + 900))
           while true; do
             runs="$(gh api "repos/${{ github.repository }}/commits/${HEAD_SHA}/check-runs?per_page=100")"
-            status="$(echo "$runs" | jq -r '[.check_runs[] | select(.name=="test")] | sort_by(.started_at) | last | .status // "missing"')"
-            conclusion="$(echo "$runs" | jq -r '[.check_runs[] | select(.name=="test")] | sort_by(.started_at) | last | .conclusion // "missing"')"
-            if [ "$status" = "completed" ] && [ "$conclusion" = "success" ]; then
+            # A queued rerun has no started_at, so do not pick a run by that time.
+            # Wait until every test run has finished. One older success must not
+            # count while a new run is still queued.
+            outcome="$(echo "$runs" | jq -r '
+              [.check_runs[] | select(.name=="test")] as $tests
+              | if ($tests | length) == 0 then "missing"
+                elif any($tests[]; .status != "completed") then "pending"
+                elif all($tests[]; .conclusion == "success") then "success"
+                else "failure"
+                end
+            ')"
+            if [ "$outcome" = "success" ]; then
               gh api --method POST "repos/${{ github.repository }}/pulls/${PR_NUMBER}/copilot-code-review" -f review_effort=lite
               echo "Tests passed. Requested a Copilot review."
               exit 0
             fi
-            if [ "$status" = "completed" ] && [ "$conclusion" != "missing" ]; then
-              echo "Tests finished as ${conclusion}. Copilot was not requested."
+            if [ "$outcome" = "failure" ]; then
+              echo "A test run failed. Copilot was not requested."
               exit 0
             fi
             if (( SECONDS >= deadline )); then

@@ -1,0 +1,51 @@
+name: copilot-review-after-checks
+
+# Copilot is requested once the test job on this commit is green.
+# A failing or missing test does not get a review. Automatic review on
+# pull request open stays off, so Copilot does not approve before the tests.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  checks: read
+  pull-requests: write
+
+concurrency:
+  group: copilot-review-after-checks-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  request-copilot:
+    name: request-copilot
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Request Copilot after tests pass
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          deadline=$((SECONDS + 900))
+          while true; do
+            runs="$(gh api "repos/${{ github.repository }}/commits/${HEAD_SHA}/check-runs?per_page=100")"
+            status="$(echo "$runs" | jq -r '[.check_runs[] | select(.name=="test")] | sort_by(.started_at) | last | .status // "missing"')"
+            conclusion="$(echo "$runs" | jq -r '[.check_runs[] | select(.name=="test")] | sort_by(.started_at) | last | .conclusion // "missing"')"
+            if [ "$status" = "completed" ] && [ "$conclusion" = "success" ]; then
+              gh api --method POST "repos/${{ github.repository }}/pulls/${PR_NUMBER}/copilot-code-review" -f review_effort=lite
+              echo "Tests passed. Requested a Copilot review."
+              exit 0
+            fi
+            if [ "$status" = "completed" ] && [ "$conclusion" != "missing" ]; then
+              echo "Tests finished as ${conclusion}. Copilot was not requested."
+              exit 0
+            fi
+            if (( SECONDS >= deadline )); then
+              echo "The test check did not pass within 15 minutes."
+              exit 1
+            fi
+            echo "Waiting for the test check on ${HEAD_SHA}."
+            sleep 20
+          done

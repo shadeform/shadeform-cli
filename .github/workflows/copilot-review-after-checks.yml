@@ -8,7 +8,7 @@ name: copilot-review-after-checks
 # When Copilot does not approve, the job mentions the person who last
 # changed the files in the diff, other than the pull request author.
 on:
-  pull_request:
+  pull_request_target:
     types: [opened, synchronize, reopened, ready_for_review]
 
 permissions:

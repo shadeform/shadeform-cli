@@ -5,12 +5,15 @@ name: copilot-review-after-checks
 # pull request open stays off, so Copilot does not approve before the tests.
 # The test check is on the pull request head SHA. This job does not use
 # pull_request_target: fork pull requests keep a read-only token.
+# When Copilot does not approve, the job mentions the person who last
+# changed the files in the diff, other than the pull request author.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
 
 permissions:
   checks: read
+  contents: read
   pull-requests: write
 
 concurrency:
@@ -21,7 +24,7 @@ jobs:
   request-copilot:
     name: request-copilot
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - name: Request Copilot after tests pass
         env:
@@ -45,9 +48,8 @@ jobs:
                 end
             ')"
             if [ "$outcome" = "success" ]; then
-              gh api --method POST "repos/${{ github.repository }}/pulls/${PR_NUMBER}/copilot-code-review" -f review_effort=lite
-              echo "Tests passed. Requested a Copilot review."
-              exit 0
+              echo "Tests passed."
+              break
             fi
             if [ "$outcome" = "failure" ]; then
               echo "A test run failed. Copilot was not requested."
@@ -60,3 +62,64 @@ jobs:
             echo "Waiting for the test check on ${HEAD_SHA}."
             sleep 20
           done
+
+          request_headers="$(gh api --method POST "repos/${{ github.repository }}/pulls/${PR_NUMBER}/copilot-code-review" -f review_effort=lite -i || true)"
+          request_status="$(printf '%s\n' "$request_headers" | awk 'NR==1 { print $2 }')"
+          case "$request_status" in
+            200|201|202) echo "Requested a Copilot review." ;;
+            409) echo "A Copilot review is already in progress." ;;
+            *) printf '%s\n' "$request_headers"; exit 1 ;;
+          esac
+
+          review_deadline=$((SECONDS + 600))
+          review_state=""
+          while true; do
+            reviews="$(gh api "repos/${{ github.repository }}/pulls/${PR_NUMBER}/reviews" --paginate)"
+            review_state="$(printf '%s\n' "$reviews" | jq --slurp --arg head "$HEAD_SHA" -r '
+              [ .[][]?
+                | select(
+                    (.is_copilot_code_review == true or .user.login == "copilot-pull-request-reviewer[bot]")
+                    and .commit_id == $head
+                  )
+              ] | last | .state // empty
+            ')"
+            case "$review_state" in
+              APPROVED)
+                echo "Copilot approved."
+                exit 0
+                ;;
+              COMMENTED|CHANGES_REQUESTED)
+                break
+                ;;
+            esac
+            if (( SECONDS >= review_deadline )); then
+              echo "Copilot did not finish a review within 10 minutes."
+              exit 1
+            fi
+            echo "Waiting for Copilot to finish."
+            sleep 20
+          done
+
+          # The author cannot approve their own pull request. Mention the
+          # person who most recently changed the files in the diff.
+          author_login="$(gh api "repos/${{ github.repository }}/pulls/${PR_NUMBER}" --jq .user.login)"
+          related_login=""
+          while IFS= read -r changed_path; do
+            [ -z "$changed_path" ] && continue
+            path_login="$(gh api "repos/${{ github.repository }}/commits" -f sha="$HEAD_SHA" -f path="$changed_path" -F per_page=5 | jq --arg author "$author_login" -r '[.[] | .author.login // empty | select(. != $author and (test("\\[bot\\]$") | not))] | .[0] // empty')"
+            if [ -n "$path_login" ]; then
+              related_login="${related_login}"$'\n'"${path_login}"
+            fi
+          done < <(gh api "repos/${{ github.repository }}/pulls/${PR_NUMBER}/files" --paginate --jq '.[].filename')
+          mention="$(printf '%s\n' "$related_login" | jq -R -s '[split("\n")[] | select(length > 0)] | group_by(.) | max_by(length) | .[0] // empty')"
+          if [ -z "$mention" ]; then
+            echo "Copilot did not approve, and no other author has changed these files."
+            exit 0
+          fi
+          marker="<!-- copilot-review-needed:${HEAD_SHA} -->"
+          if gh api "repos/${{ github.repository }}/issues/${PR_NUMBER}/comments" --paginate --jq '.[].body' | grep -F -q "$marker"; then
+            echo "Already mentioned ${mention} for this commit."
+            exit 0
+          fi
+          gh api --method POST "repos/${{ github.repository }}/issues/${PR_NUMBER}/comments" -f body="$(printf '%s\n\n@%s Copilot did not approve. You last changed the files in this diff.\n' "$marker" "$mention")"
+          echo "Mentioned ${mention}."

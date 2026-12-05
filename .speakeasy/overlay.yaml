@@ -1,15 +1,21 @@
 overlay: 1.0.0
+x-speakeasy-jsonpath: rfc9535
 info:
   title: Shadeform Speakeasy overlay
-  version: 2.0.0
+  version: 2.1.0
   description: >-
     Adds Speakeasy and Gram metadata (tags, method names, MCP scopes, hosted tool
     names) to the OpenAPI document that shade-service generates at
     https://api.shadeform.ai/v1/openapi.json, without modifying the upstream
     document. Targets use the document's own paths (/v1 prefix, {instance_id}
-    style parameters). Keep this file identical in shadeform-go, shadeform-cli
-    and shadeform-mcp. Clusters are not in the upstream document yet; add their
-    actions back when shade-service publishes them.
+    style parameters). Keep this file identical in shadeform-cli,
+    shadeform-python and shadeform-mcp.
+
+    Only the operations named here reach the CLI, the Python SDK and the MCP
+    server: the last actions drop every operation that has no x-gram name. To
+    publish a new operation, add an action for it above them. Clusters are not
+    in the upstream document yet; add their actions when shade-service
+    publishes them.
 actions:
   - target: $.tags
     description: >-
@@ -87,6 +93,16 @@ actions:
       x-speakeasy-name-override: listTypes
       x-gram:
         name: instances-list-types
+      x-speakeasy-mcp:
+        scopes:
+          - read
+  - target: $.paths['/v1/instances/queue'].get
+    update:
+      tags:
+        - instances
+      x-speakeasy-name-override: listQueued
+      x-gram:
+        name: instances-list-queued
       x-speakeasy-mcp:
         scopes:
           - read
@@ -332,3 +348,25 @@ actions:
       x-speakeasy-mcp:
         scopes:
           - write
+  # Keep the next three actions last, in this order.
+  - target: $.paths
+    description: >-
+      Add one operation with no name, for the two actions below to remove. They
+      would otherwise match nothing on a day when the upstream document has no
+      operation to drop, and `speakeasy overlay apply --strict` fails an action
+      that matches nothing.
+    update:
+      /x-overlay-unnamed:
+        get:
+          responses: {}
+  - target: $.paths.*[?(@.responses && !@['x-gram'])]
+    description: >-
+      Drop every operation no action above has named, so an operation
+      shade-service adds does not become a CLI command, an SDK method or an MCP
+      tool until someone names it here. The responses test limits the match to
+      operations; other members of a path item, such as shared parameters, are
+      kept.
+    remove: true
+  - target: $.paths[?(!(@.get || @.put || @.post || @.delete || @.patch || @.head || @.options || @.trace))]
+    description: Drop the paths the action above left with no operations.
+    remove: true

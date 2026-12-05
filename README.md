@@ -556,6 +556,8 @@ looking for the latest version.
 
 Merging to `main` is the release step. When a merge changes shipped code (`cmd/`, `internal/`, `go.mod`, `go.sum`, `.goreleaser.yaml` or a Speakeasy regeneration), the `Tag release` workflow runs `go vet` and `go test`, tags the commit, and the `Release` workflow builds and publishes the archives. Changes to docs, workflows or tests alone do not release.
 
+Pull requests run the same `go vet` and `go test` in the `test` job. Copilot is requested after that job passes.
+
 The version is chosen by `.github/scripts/next-release-tag.sh`:
 
 - A regeneration that raises the generated version in `internal/cli/version.go` past the latest release is tagged with that version. Minor and major bumps arrive this way.

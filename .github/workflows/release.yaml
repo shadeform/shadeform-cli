@@ -63,11 +63,13 @@ jobs:
             exit 1
           fi
 
+      # No cache. A tag build can restore a cache saved on main, and release
+      # binaries should be compiled from source every time.
       - name: Setup Go
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version-file: "go.mod"
-          cache: true
+          cache: false
       - name: Run GoReleaser
         uses: goreleaser/goreleaser-action@f06c13b6b1a9625abc9e6e439d9c05a8f2190e94 # v7.2.3
         with:

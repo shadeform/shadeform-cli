@@ -2,7 +2,7 @@ overlay: 1.0.0
 x-speakeasy-jsonpath: rfc9535
 info:
   title: Shadeform Speakeasy overlay
-  version: 2.1.0
+  version: 2.2.0
   description: >-
     Adds Speakeasy and Gram metadata (tags, method names, MCP scopes, hosted tool
     names) to the OpenAPI document that shade-service generates at
@@ -113,6 +113,18 @@ actions:
       x-speakeasy-name-override: create
       x-gram:
         name: instances-create
+        description: >-
+          Create a new GPU instance. Billing starts when the instance is created.
+          Before calling this tool, call instances_list_types with available=true
+          and take cloud, region and shade_instance_type exactly as one of its
+          availability entries lists them; values that are not listed there are
+          refused. Leave shade_cloud unset unless the user asks to launch in their
+          own linked cloud account. Creation is asynchronous: the result carries
+          the new instance's id, and instances_get reports its status. A refusal
+          names its reason in error_code. On INSUFFICIENT_FUNDS stop and tell the
+          user to add funds to the account; do not retry with other settings. On
+          OUT_OF_STOCK call instances_list_types again before choosing another
+          type or region.
       x-speakeasy-mcp:
         scopes:
           - write
@@ -133,6 +145,10 @@ actions:
       x-speakeasy-name-override: update
       x-gram:
         name: instances-update
+        description: >-
+          Update mutable details about the instance. Set a value to null to delete
+          it. Omit a value to keep it unchanged. A successful update returns no
+          content; call instances_get to confirm the change.
       x-speakeasy-mcp:
         scopes:
           - write
@@ -160,7 +176,7 @@ actions:
           This action is irreversible and destroys any data on the instance's local
           disk. Before calling this tool, restate the instance name and id to the user
           and wait for their explicit confirmation. Never delete an instance the user
-          did not name.
+          did not name. A successful delete returns no content.
       x-speakeasy-mcp:
         scopes:
           - write
@@ -171,6 +187,10 @@ actions:
       x-speakeasy-name-override: restart
       x-gram:
         name: instances-restart
+        description: >-
+          Restart an instance. The status of the instance stays 'active' throughout,
+          but it can take a few minutes before the instance is ready to use again.
+          A successful restart returns no content.
       x-speakeasy-mcp:
         scopes:
           - write
@@ -260,7 +280,7 @@ actions:
           Delete a storage volume. This action is irreversible and destroys all data
           stored on the volume. Before calling this tool, restate the volume name and
           id to the user and wait for their explicit confirmation. Never delete a
-          volume the user did not name.
+          volume the user did not name. A successful delete returns no content.
       x-speakeasy-mcp:
         scopes:
           - write
@@ -331,6 +351,11 @@ actions:
       x-speakeasy-name-override: update
       x-gram:
         name: templates-update
+        description: >-
+          Update a template the account owns. The body replaces the template: send
+          every field to keep, not only the fields that change. A successful update
+          returns no content; call templates_get to confirm the change. 'Not Found'
+          means no template with that id belongs to this account.
       x-speakeasy-mcp:
         scopes:
           - write
@@ -344,7 +369,7 @@ actions:
         description: >-
           Delete a template. This action is irreversible. Before calling this tool,
           restate the template name and id to the user and wait for their explicit
-          confirmation.
+          confirmation. A successful delete returns no content.
       x-speakeasy-mcp:
         scopes:
           - write

@@ -114,11 +114,15 @@ actions:
       x-gram:
         name: instances-create
         description: >-
-          Create a new GPU instance. Billing starts when the instance is created.
-          Before calling this tool, call instances_list_types with available=true
-          and take cloud, region and shade_instance_type exactly as one of its
-          availability entries lists them; values that are not listed there are
-          refused. Leave shade_cloud unset unless the user asks to launch in their
+          Create a new GPU instance. An instance is billed per second for as long
+          as it exists, until it is deleted. Before calling this tool, call
+          instances_list_types with available=true and take cloud, region and
+          shade_instance_type exactly as one of its availability entries lists
+          them; values that are not listed there are refused. Each availability
+          entry is for one rental_type. Choose an on_demand entry unless the user
+          asks for a spot instance, which costs less but can be reclaimed at any
+          time; for a spot entry, pass rental_type spot. Leave shade_cloud unset
+          unless the user asks to launch in their
           own linked cloud account. Creation is asynchronous: the result carries
           the new instance's id, and instances_get reports its status. A refusal
           names its reason in error_code. On INSUFFICIENT_FUNDS stop and tell the

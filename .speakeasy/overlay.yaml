@@ -2,7 +2,7 @@ overlay: 1.0.0
 x-speakeasy-jsonpath: rfc9535
 info:
   title: Shadeform Speakeasy overlay
-  version: 2.2.0
+  version: 2.2.1
   description: >-
     Adds Speakeasy and Gram metadata (tags, method names, MCP scopes, hosted tool
     names) to the OpenAPI document that shade-service generates at
@@ -116,14 +116,15 @@ actions:
         description: >-
           Create a new GPU instance. An instance is billed per second for as long
           as it exists, until it is deleted. Before calling this tool, call
-          instances_list_types with available=true and take cloud, region and
-          shade_instance_type exactly as one of its availability entries lists
-          them; values that are not listed there are refused. Each availability
-          entry is for one rental_type. Choose an on_demand entry unless the user
-          asks for a spot instance, which costs less but can be reclaimed at any
-          time; for a spot entry, pass rental_type spot. Leave shade_cloud unset
-          unless the user asks to launch in their
-          own linked cloud account. Creation is asynchronous: the result carries
+          instances_list_types with available=true. Take cloud and
+          shade_instance_type from one instance type in the result, and region
+          from one of that instance type's availability entries; values that are
+          not listed there are refused. Each availability entry is for one
+          rental_type. Choose an on_demand entry unless the user asks for a spot
+          instance, which costs less but can be reclaimed at any time; for a spot
+          entry, pass rental_type spot. Leave shade_cloud unset unless the user
+          asks to launch in their own linked cloud account. Creation is
+          asynchronous: the result carries
           the new instance's id, and instances_get reports its status. A refusal
           names its reason in error_code. On INSUFFICIENT_FUNDS stop and tell the
           user to add funds to the account; do not retry with other settings. On

@@ -3,9 +3,9 @@
 # This script downloads and installs the latest version of the shade CLI
 #
 # Usage:
-#   iwr -useb https://raw.githubusercontent.com/shadeform/shadeform-cli/main/scripts/install.ps1 | iex
+#   iwr -useb https://api.shadeform.ai/cli/install.ps1 | iex
 #   or
-#   Invoke-WebRequest -Uri https://raw.githubusercontent.com/shadeform/shadeform-cli/main/scripts/install.ps1 -UseBasicParsing | Invoke-Expression
+#   Invoke-WebRequest -Uri https://api.shadeform.ai/cli/install.ps1 -UseBasicParsing | Invoke-Expression
 #
 # Options:
 #   $env:SHADEFORM_INSTALL_DIR - Installation directory (default: $env:LOCALAPPDATA\Programs\shade)

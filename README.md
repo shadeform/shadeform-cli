@@ -36,20 +36,21 @@ Shadeform API: Shadeform is a single API and platform for deploying and managing
 
 <!-- End Table of Contents [toc] -->
 
-<!-- Start CLI Installation [installation] -->
 ## CLI Installation
 
 ### Quick Install (Linux/macOS)
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/shadeform/shadeform-cli/main/scripts/install.sh | bash
+curl -fsSL https://api.shadeform.ai/cli/install.sh | bash
 ```
 
 ### Quick Install (Windows PowerShell)
 
 ```powershell
-iwr -useb https://raw.githubusercontent.com/shadeform/shadeform-cli/main/scripts/install.ps1 | iex
+iwr -useb https://api.shadeform.ai/cli/install.ps1 | iex
 ```
+
+Both addresses redirect to the scripts in this repository, [`scripts/install.sh`](scripts/install.sh) and [`scripts/install.ps1`](scripts/install.ps1), if you want to read a script before you run it.
 
 ### Go Install
 
@@ -62,7 +63,7 @@ go install github.com/shadeform/shadeform-cli/cmd/shade@latest
 ### Manual Download
 
 Download pre-built binaries for your platform from the [releases page](https://github.com/shadeform/shadeform-cli/releases).
-<!-- End CLI Installation [installation] -->
+<!-- No CLI Installation [installation] -->
 
 ## Quickstart
 

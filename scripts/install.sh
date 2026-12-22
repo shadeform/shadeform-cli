@@ -5,9 +5,9 @@
 # for Linux and macOS systems.
 #
 # Usage:
-#   curl -fsSL https://raw.githubusercontent.com/shadeform/shadeform-cli/main/scripts/install.sh | bash
+#   curl -fsSL https://api.shadeform.ai/cli/install.sh | bash
 #   or
-#   wget -qO- https://raw.githubusercontent.com/shadeform/shadeform-cli/main/scripts/install.sh | bash
+#   wget -qO- https://api.shadeform.ai/cli/install.sh | bash
 #
 # Options:
 #   SHADEFORM_INSTALL_DIR - Installation directory (default: /usr/local/bin)
